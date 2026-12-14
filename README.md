@@ -28,7 +28,9 @@ clock + volume + battery on the right, everything else in an expandable tray.
 - **Per-screen panels.** Clicking a widget on one monitor never expands
   another monitor's tray.
 - **Comfort bindings.** `SUPER+D` minimizes the window under your cursor,
-  `SUPER+M` minimizes the focused window, plus the stock Omarchy set.
+  `SUPER+M` minimizes the focused window, `SUPER+SHIFT+L` pours a crowded
+  workspace into one row of equal-width columns (`||||`), plus the stock
+  Omarchy set.
 
 ## Requirements
 
@@ -87,6 +89,7 @@ hyprctl reload && omarchy restart shell
 | `SUPER+M` | Minimize focused window to dock (stock) |
 | `SUPER+SHIFT+S` | Snip region to clipboard |
 | `SUPER+SHIFT+J` | Swap split halves |
+| `SUPER+SHIFT+L` | Equal columns (one row, equal widths, stays tiling) |
 | `SUPER+F` / `SUPER+ALT+F` / `SUPER+CTRL+F` | Fullscreen / maximized / tiled-fullscreen |
 | `SUPER+SHIFT+SPACE` | Toggle top/bottom bar |
 
