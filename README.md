@@ -1,0 +1,117 @@
+# Omarchy Win11 Taskbar
+
+A Windows 11-style bottom taskbar for [Omarchy](https://omarchy.org) / Hyprland:
+workspaces on the left, the full Omarchy app dock centered in the same row,
+clock + volume + battery on the right, everything else in an expandable tray.
+
+![Desktop with unified bottom taskbar](screenshots/desktop-wide.png)
+
+![Laptop display, collapsed tray](screenshots/desktop-laptop.png)
+
+## What you get
+
+- **One row, one height.** The bottom bar grows to fit the original dock icons
+  at full size (68px). A single exclusive zone — windows never overlap it and
+  never resize when apps open, close, or the tray expands.
+- **Original dock, in-row.** All pinned apps, running-app indicators, apps
+  grid button, drag reorder, right-click menus — unchanged, just moved into
+  the bar band and centered on the physical monitor.
+- **Reactive fit (per monitor).** The dock measures live tray width: spacing
+  shrinks first, then icon size, then an overflow menu — and reverses when
+  space returns. On wide displays it stays perfectly centered and stationary.
+- **Expandable tray.** Nonessential widgets (Bluetooth, network, display,
+  camera, …) live in the tray drawer. Wide displays show them inline;
+  small displays collapse them behind the `<` chevron until hover — and the
+  dock slides/shrinks in lockstep (200ms) so nothing ever overlaps.
+- **Lockstep animation.** Tray width is published synchronously per reveal
+  frame; the dock tracks it frame-by-frame. No lag, no jump after the slide.
+- **Per-screen panels.** Clicking a widget on one monitor never expands
+  another monitor's tray.
+- **Comfort bindings.** `SUPER+D` minimizes the window under your cursor,
+  `SUPER+M` minimizes the focused window, plus the stock Omarchy set.
+
+## Requirements
+
+- Omarchy (recent, with the Quickshell shell + plugin system)
+- Hyprland (Lua config era, as shipped by Omarchy)
+
+No machine-specific assumptions: every threshold derives from live monitor
+size/scale, theme tokens (`Style.bar`, font scale), and measured widget
+widths. Works on laptops, ultrawides, and multi-monitor setups.
+
+## Install
+
+```bash
+git clone https://github.com/evangit2/omarchy-win11-taskbar.git
+cd omarchy-win11-taskbar
+./install.sh
+```
+
+The installer:
+
+1. Backs up your current `~/.config/hypr/{bindings,looknfeel,monitors,input}.lua`,
+   `~/.config/omarchy/shell.json`, and `~/.config/omarchy/shell.toml`
+   to `~/.config/omarchy/backups/win11-taskbar-<timestamp>/`.
+2. Copies the overlays in `overlays/hypr/` and `overlays/omarchy/` over yours.
+3. Installs `scripts/omarchy-minimize-hovered` to `~/.local/bin/`.
+4. Reloads Hyprland and restarts the shell.
+
+Uninstall with `./uninstall.sh <backup-dir>` (restores the backup).
+
+### Manual install
+
+Copy `overlays/hypr/*.lua` to `~/.config/hypr/`, merge
+`overlays/omarchy/shell.json` + `shell.toml` into `~/.config/omarchy/`
+(keep your bar `position`/`background` if you prefer), copy
+`overlays/omarchy/plugins/win11.*` to `~/.config/omarchy/plugins/`, then:
+
+```bash
+omarchy plugin enable win11.dock   # replaces omarchy.dock
+omarchy plugin disable omarchy.dock
+hyprctl reload && omarchy restart shell
+```
+
+## Layout
+
+| Section | Contents |
+|---|---|
+| Left | Workspace indicators |
+| Center | Full app dock (pinned + running + apps grid), centered |
+| Right | Tray chevron → expandable drawer (Bluetooth, network, display, camera, keyboard layout, agents, Tailscale, monitor, …), volume, battery, clock (`Sun 13 Dec 9:19 PM`) |
+
+## Keybindings (added)
+
+| Keys | Action |
+|---|---|
+| `SUPER+D` | Minimize window under cursor to dock |
+| `SUPER+M` | Minimize focused window to dock (stock) |
+| `SUPER+SHIFT+S` | Snip region to clipboard |
+| `SUPER+SHIFT+J` | Swap split halves |
+| `SUPER+F` / `SUPER+ALT+F` / `SUPER+CTRL+F` | Fullscreen / maximized / tiled-fullscreen |
+| `SUPER+SHIFT+SPACE` | Toggle top/bottom bar |
+
+Run `SUPER+K` or `omarchy menu keybindings --print` for the full list.
+
+## Customizing
+
+- **Pinned apps:** `omarchy dock pinned` (dock right-click → Keep in dock works too)
+- **Bar height:** `[bar] size-horizontal` in `~/.config/omarchy/shell.toml`
+  (theme-token units; 58 ≈ 68px at base font 14)
+- **Clock format:** `omarchy bar set omarchy.clock format "ddd h:mm AP"`
+- **Tray contents:** `omarchy bar move <id> tray` / `omarchy bar move <id> right`
+
+## Notes / compatibility
+
+- Based on stock Omarchy plugins cloned and patched (dock, tray, and the
+  panel widgets). Upstream updates to those plugins won't flow in automatically;
+  re-clone and re-apply, or diff against `overlays/omarchy/plugins/`.
+- The dock clone declares the `menu` kind so the scoped shell grants it the
+  app library (this is what powers the apps grid search).
+- Tray↔dock coordination uses a tiny per-screen state file the tray writes
+  (`~/.local/state/omarchy/traywidth/<screen>.txt`); the dock polls it at
+  16ms. Height and exclusive zone never change during interaction.
+
+## License
+
+MIT. Not affiliated with Omarchy, Microsoft, or Windows. Windows/Win11 marks
+belong to their owners; this is a layout homage for Omarchy users who miss it.
