@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 import Quickshell.Services.SystemTray
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -277,20 +278,62 @@ BarWidget {
 
   // win11: publish this screen's live tray width for the dock's reactive
   // fit. Per-screen file: ~/.local/state/omarchy/traywidth/<screen>.txt
+  //
+  // Written by FileView (atomicWrites) instead of a detached `bash -c`
+  // redirect: the old shell redirect truncated the file before writing,
+  // was spawned per reveal frame, and silently never ran when it raced
+  // the mkdir on Component.onCompleted — a screen whose file never
+  // appeared kept width 0 forever, so its dock never moved on hover
+  // (the eDP-2 bug; DP-2 only worked because warm-cache ordering hid
+  // the race there). FileView creates parents and writes atomically.
   property string _trayScreenName: ""
+  property int _publishedTrayWidth: -1
+  FileView {
+    id: trayWidthFile
+    path: ""
+    atomicWrites: true
+    printErrors: false
+    blockLoading: true
+  }
   function publishTrayWidth() {
     if (!root._trayScreenName) return
-    Util.execDetached("bash -c 'printf %s " + Math.round(root.implicitWidth) + " > ~/.local/state/omarchy/traywidth/" + root._trayScreenName + ".txt'")
+    var w = Math.round(root.implicitWidth)
+    if (w === root._publishedTrayWidth) return
+    root._publishedTrayWidth = w
+    // Same sanitize rule as Dock.qml's trayFileNameFor().
+    var fileName = String(root._trayScreenName).replace(/[^A-Za-z0-9._-]/g, "_")
+    trayWidthFile.path = Quickshell.env("HOME") + "/.local/state/omarchy/traywidth/" + fileName + ".txt"
+    trayWidthFile.setText(String(w))
   }
   onImplicitWidthChanged: publishTrayWidth()
   onRevealExtentChanged: publishTrayWidth()
+  // The screen is only known once this widget is inside its window;
+  // re-resolve whenever the window changes so a tray that starts
+  // windowless (or moves screens) still publishes to the right file.
   Component.onCompleted: {
     revealProgress = drawerOpen ? 1 : 0
+    root.resolveTrayScreen()
+    root.publishTrayWidth()
+  }
+  Connections {
+    target: root.QsWindow.window
+    ignoreUnknownSignals: true
+    function onScreenChanged() { root.resolveTrayScreen(); root.publishTrayWidth() }
+    function onVisibleChanged() { if (root.QsWindow.window.visible) root.publishTrayWidth() }
+  }
+  // If the screen was unknown at completion (windowless start), the
+  // bindings above never fire; retry briefly until it resolves.
+  Timer {
+    id: trayScreenRetry
+    interval: 500
+    repeat: true
+    running: root._trayScreenName === ""
+    onTriggered: { root.resolveTrayScreen(); root.publishTrayWidth() }
+  }
+  function resolveTrayScreen() {
     var w = root.QsWindow.window
     var scr = w ? w.screen : null
-    root._trayScreenName = scr ? String(scr.name || "") : ""
-    Util.execDetached("bash -c 'mkdir -p ~/.local/state/omarchy/traywidth'")
-    publishTrayWidth()
+    if (scr && scr.name) root._trayScreenName = String(scr.name)
   }
 
 

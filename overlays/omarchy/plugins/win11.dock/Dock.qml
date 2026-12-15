@@ -47,55 +47,35 @@ Item {
   // avail = screenW - leftW - trayW - essentialsW; scale shrinks only
   // under pressure, overflow last. Height/exclusive zone constant.
   property var trayWidths: ({})
-  // Poll tray-published widths (robust vs delegate/FileView quirks).
-  Timer {
-    id: trayPoll
-    interval: 16
-    running: true
-    repeat: true
-    onTriggered: {
-      Util.execDetached("bash -c 'for f in ~/.local/state/omarchy/traywidth/*.txt; do n=$(basename $f .txt); echo $n $(cat $f 2>/dev/null); done > /tmp/traywidth-all.txt'")
-    }
-  }
-  FileView {
-    id: trayAllFile
-    path: "/tmp/traywidth-all.txt"
-    watchChanges: true
-    printErrors: false
-    onLoaded: {
-      var lines = String(text() || "").split("\n")
-      for (var i = 0; i < lines.length; i++) {
-        var parts = lines[i].split(/\s+/)
-        if (parts.length >= 2) setTrayWidth(parts[0], parseFloat(parts[1]))
-      }
-    }
-    onFileChanged: reload()
-  }
-
-  property var _trayWatchers: ({})
+  // One TrayWidthWatcher per screen, created by the Variants below.
+  // (The old 16ms poll spawning a bash loop into /tmp every tick was
+  // the reliability hole: it overwrote one shared file non-atomically,
+  // raced its own FileView reader, and kept feeding width 0 for any
+  // screen whose tray file was missing — e.g. eDP-2 after a reboot,
+  // when only DP-2 had been written. Per-screen FileViews watching
+  // atomically-written files need no polling and no processes.)
 
   function trayWidthFor(screenName) {
     var v = trayWidths[String(screenName || "")]
     return v !== undefined ? v : 0
   }
 
-  function ensureTrayWatch(screenName) {
-    if (!screenName || _trayWatchers[screenName]) return
-    var comp = Qt.createComponent("TrayWidthWatcher.qml")
-    if (comp.status === Component.Ready) {
-      var inst = comp.createObject(root, { screenName: screenName, dock: root })
-      var next = Object.assign({}, _trayWatchers)
-      next[screenName] = inst
-      _trayWatchers = next
-    } else if (comp.status === Component.Loading) {
-      comp.statusChanged.connect(function() {
-        if (comp.status !== Component.Ready) return
-        var inst2 = comp.createObject(root, { screenName: screenName, dock: root })
-        var next2 = Object.assign({}, root._trayWatchers)
-        next2[screenName] = inst2
-        root._trayWatchers = next2
-      })
-    }
+  // Screen names may contain characters that are awkward in file
+  // names on some systems; keep the mapping in one place so tray and
+  // dock always agree (Tray.qml uses the same sanitize rule).
+  function trayFileNameFor(screenName) {
+    return String(screenName || "").replace(/[^A-Za-z0-9._-]/g, "_")
+  }
+
+  // When a screen goes away its entry lingers; drop it so a later
+  // screen reusing the name starts from a fresh width, not a stale one.
+  function forgetTrayWidth(screenName) {
+    var key = String(screenName || "")
+    if (!key || trayWidths[key] === undefined) return
+    var next = Object.assign({}, trayWidths)
+    delete next[key]
+    trayWidths = next
+    recomputeFit()
   }
 
   function setTrayWidth(screenName, w) {
@@ -645,6 +625,22 @@ Item {
         screen: modelData
         showOn: modelData
         dock: root
+      }
+    }
+  }
+
+  // One live watcher per screen: created and destroyed with the
+  // screen by Variants, so hotplug needs no bookkeeping here.
+  Variants {
+    model: Quickshell.screens
+
+    delegate: Component {
+      TrayWidthWatcher {
+        required property var modelData
+
+        screenName: modelData ? root.trayFileNameFor(modelData.name) : ""
+        dock: root
+        Component.onDestruction: root.forgetTrayWidth(modelData ? modelData.name : "")
       }
     }
   }

@@ -111,8 +111,14 @@ Run `SUPER+K` or `omarchy menu keybindings --print` for the full list.
 - The dock clone declares the `menu` kind so the scoped shell grants it the
   app library (this is what powers the apps grid search).
 - Tray↔dock coordination uses a tiny per-screen state file the tray writes
-  (`~/.local/state/omarchy/traywidth/<screen>.txt`); the dock polls it at
-  16ms. Height and exclusive zone never change during interaction.
+  (`~/.local/state/omarchy/traywidth/<screen>.txt`); one `FileView` watcher
+  per screen (created by `Variants` over `Quickshell.screens`) feeds the
+  dock's reactive fit. The tray writes with `FileView` + `atomicWrites` —
+  no shell processes, no polling, no shared temp file — and re-resolves
+  its screen on window changes, so a screen whose file is missing at boot
+  (e.g. a secondary laptop panel) still publishes and its dock still
+  moves on hover. Height and exclusive zone never change during
+  interaction.
 
 ## License
 

@@ -5,6 +5,9 @@ import qs.Commons
 
 // Watches the tray clone's per-screen width file and feeds Dock.qml.
 // Published by win11.tray: ~/.local/state/omarchy/traywidth/<screen>.txt
+// Written atomically (FileView atomicWrites) once per reveal frame, so a
+// reload can never see a half-written value. One watcher per screen,
+// created by Dock.qml's Variants delegate — see Dock.qml.
 Item {
   id: watcher
   property string screenName: ""
