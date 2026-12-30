@@ -270,8 +270,10 @@ BarWidget {
         Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
 
         bar: root.bar
-        text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
-        opacity: occupied || shown ? 1 : 0.5
+        // win11: always show the number (stock shows a layout glyph on the
+        // active cell, which reads as a blank box at a glance).
+        text: slot === root.slots ? "0" : String(slot)
+        opacity: occupied || shown ? 1 : 0.7
         horizontalMargin: 6
         verticalPadding: 6
         fixedWidth: root.vertical ? root.barSize : Style.space(20)
