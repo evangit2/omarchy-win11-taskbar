@@ -55,7 +55,10 @@ The installer:
    `~/.config/omarchy/shell.json`, and `~/.config/omarchy/shell.toml`
    to `~/.config/omarchy/backups/win11-taskbar-<timestamp>/`.
 2. Copies the overlays in `overlays/hypr/` and `overlays/omarchy/` over yours.
-3. Installs `scripts/omarchy-minimize-hovered` to `~/.local/bin/`.
+3. Installs `scripts/omarchy-minimize-hovered` and
+   `scripts/omarchy-taskbar-position` to `~/.local/bin/`. On re-runs your
+   existing `shell.json` position/background/layout/pins win over the
+   overlay (no more clobbering) and its glassy blur toggles are re-synced.
 4. Reloads Hyprland and restarts the shell.
 
 Uninstall with `./uninstall.sh <backup-dir>` (restores the backup).
@@ -102,6 +105,37 @@ Run `SUPER+K` or `omarchy menu keybindings --print` for the full list.
   (theme-token units; 58 ≈ 68px at base font 14)
 - **Clock format:** `omarchy bar set omarchy.clock format "ddd h:mm AP"`
 - **Tray contents:** `omarchy bar move <id> tray` / `omarchy bar move <id> right`
+
+## Moving the taskbar to the right (and back)
+
+```bash
+omarchy-taskbar-position right    # taskbar on the right edge
+omarchy-taskbar-position bottom   # and back
+omarchy-taskbar-position toggle   # flip between the two
+omarchy-taskbar-position          # just print where it is
+```
+
+**Your theme is never touched by moving.** Colours live in the theme
+(`colors.toml` → shell surfaces) and survive any position; moving only
+changes `bar.position` / `dock.position` in `~/.config/omarchy/shell.json`.
+The script moves bar and dock together, re-asserts the glassy
+(transparent, blurred) background, and retunes the two side-dependent
+bits: `gaps_out` in `~/.config/hypr/looknfeel.lua` and
+`[bar] size-vertical` in `~/.config/omarchy/shell.toml`.
+
+What breaks if you skip it:
+
+- `omarchy bar position right` **alone**: the bar goes vertical but stays
+  thin (default `size-vertical`), and the dock stays at the bottom.
+  Transparency is *not* lost by moving — but if the glassy look is gone,
+  fix it with `omarchy bar background glassy` (also recreates the Hyprland
+  `bar-glassy.lua` / `dock-glassy.lua` toggles; hand-editing `shell.json`
+  does not). Re-running `install.sh` used to clobber your
+  position/background/layout — it now preserves them; see below.
+- **Background cycling:** `omarchy theme set <current theme>` cycles to the
+  next theme wallpaper. Your cat wallpaper comes back with
+  `omarchy theme bg set <path>` (and is remembered per theme in
+  `~/.local/state/omarchy/theme-backgrounds/<slug>`).
 
 ## Notes / compatibility
 

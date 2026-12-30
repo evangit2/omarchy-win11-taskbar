@@ -21,6 +21,8 @@
 -- Unified bottom taskbar: bar reserves 68px exclusively; gaps_out bottom is just the normal gap.
 -- The dock itself uses exclusiveZone 0, so without this it floats over
 -- tiled windows. Bottom gap = shelf height + gaps. Tune last value only.
+-- Moving the taskbar to the right? Run omarchy-taskbar-position right
+-- (retunes this line and [bar] size-vertical for you). See README.
 hl.config({
   general = {
     gaps_out = { top = 4, right = 6, bottom = 10, left = 6 },

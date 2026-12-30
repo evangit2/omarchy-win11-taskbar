@@ -1,0 +1,59 @@
+#!/bin/bash
+# Move the Win11 taskbar (bar + dock) between bottom and right.
+#
+# Moving never touches the theme: colours live in the theme, position is just
+# bar.position / dock.position in shell.json. This script moves bar and dock
+# together, re-asserts the glassy (transparent + blurred) background, and
+# retunes the two side-dependent bits: Hyprland gaps_out in looknfeel.lua
+# (the dock shelf floats over tiled windows on its edge) and [bar]
+# size-vertical in shell.toml (cross-axis size of a left/right bar).
+set -euo pipefail
+
+case "${1:-}" in
+  bottom | right) pos="$1" ;;
+  toggle)
+    if [[ $(omarchy bar position) == right ]]; then pos=bottom; else pos=right; fi
+    ;;
+  "")
+    echo "bar/dock position: $(omarchy bar position) (theme: $(omarchy theme current))"
+    exit 0
+    ;;
+  *)
+    echo "usage: omarchy-taskbar-position [bottom|right|toggle]" >&2
+    exit 1
+    ;;
+esac
+
+omarchy dock position "$pos"
+omarchy bar position "$pos"
+# Re-assert glassy: also (re)creates the Hyprland blur toggles
+# bar-glassy.lua / dock-glassy.lua. Editing shell.json by hand does not.
+omarchy bar background glassy
+omarchy dock background glassy
+
+SHELL_TOML="$HOME/.config/omarchy/shell.toml"
+LOOKNFEEL="$HOME/.config/hypr/looknfeel.lua"
+
+if [[ $pos == right ]]; then
+  # Wide right bar, same cross-axis size as the bottom bar's height.
+  # size-vertical is only read for left/right bars, so it is left in place
+  # when back at the bottom.
+  if [[ -f $SHELL_TOML ]] && grep -q '^size-horizontal' "$SHELL_TOML"; then
+    grep -q '^size-vertical' "$SHELL_TOML" ||
+      sed -i '/^size-horizontal/a size-vertical = 58' "$SHELL_TOML"
+  else
+    printf '[bar]\nsize-vertical = 58\n' >>"$SHELL_TOML"
+  fi
+  gaps='{ top = 4, right = 10, bottom = 6, left = 6 }'
+else
+  gaps='{ top = 4, right = 6, bottom = 10, left = 6 }'
+fi
+
+if [[ -f $LOOKNFEEL ]]; then
+  # Rewrite only the stock taskbar gaps_out line; hand edits elsewhere stay.
+  # Line ends "... }," so consume the trailing comma instead of adding one.
+  sed -i -E "s/gaps_out = \\{.*\\},/gaps_out = $gaps,/" "$LOOKNFEEL"
+fi
+
+hyprctl reload >/dev/null 2>&1 || true
+echo "Taskbar on the $pos (theme unchanged: $(omarchy theme current))"

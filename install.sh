@@ -23,11 +23,39 @@ echo "Backup: $BACKUP"
 cp overlays/hypr/*.lua "$HOME/.config/hypr/"
 mkdir -p "$HOME/.config/omarchy/plugins"
 cp -r overlays/omarchy/plugins/win11.* "$HOME/.config/omarchy/plugins/"
-cp overlays/omarchy/shell.json "$HOME/.config/omarchy/shell.json"
 cp overlays/omarchy/shell.toml "$HOME/.config/omarchy/shell.toml"
+# shell.json is handled below so a re-run keeps the user's position/background.
 mkdir -p "$HOME/.local/bin"
 cp scripts/omarchy-minimize-hovered "$HOME/.local/bin/omarchy-minimize-hovered"
 chmod +x "$HOME/.local/bin/omarchy-minimize-hovered"
+cp scripts/omarchy-taskbar-position "$HOME/.local/bin/omarchy-taskbar-position"
+chmod +x "$HOME/.local/bin/omarchy-taskbar-position"
+
+# shell.json wins over the overlay: never clobber position/background,
+# pinned apps, or tray contents. Only a fresh install gets glassy backgrounds.
+if [[ -f $BACKUP/omarchy/shell.json ]]; then
+  jq -s '
+    .[0] as $overlay | .[1] as $existing
+    | $overlay
+    | .bar.position = ($existing.bar.position // .bar.position)
+    | .bar.background = ($existing.bar.background // .bar.background)
+    | .bar.layout = ($existing.bar.layout // .bar.layout)
+    | .dock.position = ($existing.dock.position // .dock.position)
+    | .dock.background = ($existing.dock.background // .dock.background)
+    | .dock.visibility = ($existing.dock.visibility // .dock.visibility)
+    | .dock.pinned = ($existing.dock.pinned // .dock.pinned)
+    | .plugins = ($existing.plugins // .plugins)
+    | .disabledPlugins = ($existing.disabledPlugins // .disabledPlugins)
+  ' overlays/omarchy/shell.json "$BACKUP/omarchy/shell.json" >"$HOME/.config/omarchy/shell.json"
+  echo "Kept your shell.json position/background/layout/pins; overlay only filled gaps."
+  # Hyprland blur toggles are in ~/.local/state, not the backup. Re-sync them.
+  keep_bar_bg=$(jq -r '.bar.background // "glassy"' "$BACKUP/omarchy/shell.json")
+  keep_dock_bg=$(jq -r '.dock.background // "glassy"' "$BACKUP/omarchy/shell.json")
+  omarchy bar background "$keep_bar_bg" >/dev/null 2>&1 || true
+  omarchy dock background "$keep_dock_bg" >/dev/null 2>&1 || true
+else
+  cp overlays/omarchy/shell.json "$HOME/.config/omarchy/shell.json"
+fi
 
 omarchy plugin disable omarchy.dock >/dev/null 2>&1 || true
 omarchy plugin enable win11.dock >/dev/null 2>&1 || true
