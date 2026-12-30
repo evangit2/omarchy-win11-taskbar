@@ -75,12 +75,12 @@ BarWidget {
     return null
   }
 
-  // win11: show only desktops 1-4 (saves vertical bar space; 5+ stay reachable
+  // win11: show only desktops 1-5 (saves vertical bar space; 6+ stay reachable
   // by keyboard). After them come workspaces that are only visiting: those of
   // a monitor that is unplugged, which had no room to join this one's.
   function workspaceIds() {
     var base = root.block * root.slots
-    var ids = [base + 1, base + 2, base + 3, base + 4]
+    var ids = [base + 1, base + 2, base + 3, base + 4, base + 5]
     var guests = []
     var values = Hyprland.workspaces.values
 
@@ -275,7 +275,9 @@ BarWidget {
         horizontalMargin: 6
         verticalPadding: 6
         fixedWidth: root.vertical ? root.barSize : Style.space(20)
-        fixedHeight: root.barSize
+        // win11: on a side bar cells are iconSlot tall, not bar-thickness tall —
+        // 68px cells left big empty gaps between numbers.
+        fixedHeight: root.vertical ? Style.bar.iconSlot : root.barSize
         onPressed: function() {
           if (shown) root.cycleLayout()
           else root.focusWorkspace(modelData)

@@ -125,8 +125,8 @@ bits: `gaps_out` in `~/.config/hypr/looknfeel.lua` and
 
 On the side, space is tight, so it stays compact by design:
 
-- **Desktops 1–4 only** (`win11.workspaces` clone shows slots 1–4; 5+ stay
-  reachable by keyboard). The active desktop's cell shows the layout glyph.
+- **Desktops 1–5 only** (`win11.workspaces` clone shows slots 1–5; 6+ stay
+  reachable by keyboard; cells are iconSlot-tall on a side bar). The active desktop's cell shows the layout glyph.
 - **Tray widgets fold away.** On a vertical bar the tray starts collapsed
   (just the chevron + pinned icons); hover (or open a panel) slides the
   drawer in with the lockstep animation, and the dock shrinks/shifts in
