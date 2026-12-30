@@ -183,7 +183,9 @@ PanelWindow {
   function moveTo(edge) {
     window.moveRequested = true
     window.holdOpenBriefly()
-    Util.execDetached("omarchy-dock position " + edge)
+    // win11 unified: moving the dock moves the whole taskbar (bar included),
+    // otherwise the Position menu strands bar/dock on different edges.
+    Util.execDetached("omarchy-taskbar-position " + edge)
   }
 
   onPositionChanged: {

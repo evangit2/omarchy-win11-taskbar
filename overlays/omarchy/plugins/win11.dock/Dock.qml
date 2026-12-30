@@ -20,13 +20,14 @@ Item {
   // win11 unified-taskbar: scoped (cloned) plugins get no shellConfig/
   // defaultsConfig, so read shell.json directly. Watched for live edits.
   property var fileDockConfig: ({})
+  property string fileBarPosition: ""
   property var fileDefaultDockConfig: ({})
   FileView {
     id: cfgFile
     path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"
     watchChanges: true
     onLoaded: {
-      try { var c = JSON.parse(text()); if (c && c.dock) root.fileDockConfig = c.dock } catch (e) {}
+      try { var c = JSON.parse(text()); if (c && c.dock) root.fileDockConfig = c.dock; if (c && c.bar) root.fileBarPosition = c.bar.position || "" } catch (e) {}
     }
     onFileChanged: reload()
   }
@@ -171,7 +172,21 @@ Item {
     overflowCount = over
   }
 
-  readonly property string position: DockModel.normalizePosition(dockConfig.position)
+  // win11 unified taskbar: the dock FOLLOWS the bar edge. dock.position in
+  // shell.json is kept in sync by omarchy-taskbar-position, but if anything
+  // moves the bar alone (omarchy bar position, Bar drag, settings), the
+  // dock tracks it within a frame instead of stranding at the old edge.
+  // Set dock.followBar=false to pin the dock independently.
+  readonly property bool followBar: dockConfig.followBar !== false
+  // Live bar edge: shell.bar.position (reactive). File fallback reads
+  // shell.json's bar.position via cfgFile's full parse — store it alongside.
+  readonly property string barPosition: {
+    if (shell && shell.bar && shell.bar.position) return DockModel.normalizePosition(String(shell.bar.position))
+    var fp = root.fileBarPosition || ""
+    return fp ? DockModel.normalizePosition(fp) : ""
+  }
+  readonly property string position: DockModel.normalizePosition(
+    (root.followBar && root.barPosition) ? root.barPosition : dockConfig.position)
   readonly property bool vertical: DockModel.isVertical(position)
   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
   // Auto unless set to glassy or none, or turned on or off as the
