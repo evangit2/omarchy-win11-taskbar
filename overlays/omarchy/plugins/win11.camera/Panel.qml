@@ -11,7 +11,7 @@ BarWidget {
   id: root
   moduleName: "omarchy.camera"
   // win11: expanded only on wide monitors (wide monitors); collapsed on small panels
-  readonly property bool _wideScreen: true
+  readonly property bool _wideScreen: !(root.vertical !== undefined ? root.vertical : (bar && bar.vertical)) // win11: vertical bar folds this widget into the tray drawer
 
   readonly property bool previewMode: moduleName === "preview"
   readonly property string homeDir: Quickshell.env("HOME") || ""

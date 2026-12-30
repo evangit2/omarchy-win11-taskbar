@@ -29,7 +29,8 @@ rm -rf "$HOME/.config/omarchy/plugins/win11.dock" \
        "$HOME/.config/omarchy/plugins/win11.mv7plus" \
        "$HOME/.config/omarchy/plugins/win11.network" \
        "$HOME/.config/omarchy/plugins/win11.monitor" \
-       "$HOME/.config/omarchy/plugins/win11.power"
+       "$HOME/.config/omarchy/plugins/win11.power" \
+       "$HOME/.config/omarchy/plugins/win11.workspaces"
 rm -f "$HOME/.local/bin/omarchy-minimize-hovered" "$HOME/.local/bin/omarchy-taskbar-position"
 omarchy plugin enable omarchy.dock >/dev/null 2>&1 || true
 hyprctl reload >/dev/null 2>&1 || true

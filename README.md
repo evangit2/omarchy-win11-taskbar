@@ -123,6 +123,18 @@ The script moves bar and dock together, re-asserts the glassy
 bits: `gaps_out` in `~/.config/hypr/looknfeel.lua` and
 `[bar] size-vertical` in `~/.config/omarchy/shell.toml`.
 
+On the side, space is tight, so it stays compact by design:
+
+- **Desktops 1–4 only** (`win11.workspaces` clone shows slots 1–4; 5+ stay
+  reachable by keyboard). The active desktop's cell shows the layout glyph.
+- **Tray widgets fold away.** On a vertical bar the tray starts collapsed
+  (just the chevron + pinned icons); hover (or open a panel) slides the
+  drawer in with the lockstep animation, and the dock shrinks/shifts in
+  sync. Widgets that don't fit hide until you need them — that's expected.
+- The dock fit measures along the screen **height** when vertical (icons
+  shrink, then overflow to the apps-button menu). The layer is full-height
+  so the column is never clipped.
+
 What breaks if you skip it:
 
 - `omarchy bar position right` **alone**: the bar goes vertical but stays

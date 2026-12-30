@@ -7,16 +7,16 @@
       "centerEnd": [],
       "left": [
         {
-          "id": "omarchy.workspaces"
+          "id": "win11.workspaces"
         }
       ],
       "right": [
         {
-          "id": "win11.tray",
-          "pinned": [],
           "hidden": [
             "chrome_status_icon_1"
-          ]
+          ],
+          "id": "win11.tray",
+          "pinned": []
         },
         {
           "id": "omarchy.audio"

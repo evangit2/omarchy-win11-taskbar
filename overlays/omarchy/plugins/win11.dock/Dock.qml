@@ -101,6 +101,17 @@ Item {
       for (var i = 0; i < vals.length; i++) if (vals[i].name === screen.name) w = Math.round(vals[i].width)
     }
     if (w <= 0) return 1.0
+    // win11 vertical dock: measure along the height (see fitForScreen v-branch).
+    if (root.vertical) {
+      var h = Math.round(screen.height || screen.size?.height || 0)
+      if (h <= 0) return 1.0
+      var topReserve = Style.bar.sizeVertical * 4 + Style.space(2) * 3 + Style.space(8)
+      var botReserve = Style.bar.sizeVertical * 2 + Math.round(140 * fs) + Style.space(8)
+      var availV = Math.max(180, h - topReserve - botReserve - trayWidthFor(screen.name))
+      var fullV = count * baseSlot
+      if (fullV <= availV) return 1.0
+      return Math.max(0.55, availV / fullV)
+    }
     var leftW = Style.bar.iconSlot * 4
     var essW = Style.bar.iconSlot * 2 + Math.round(140 * fs) // audio + power + clock (text est.)
     var trayW = trayWidthFor(screen.name)
@@ -138,10 +149,14 @@ Item {
     for (var s = 0; s < screens.length; s++) {
       worst = Math.min(worst, fitForScreen(screens[s]))
       var sc = fitForScreen(screens[s])
-      var w = Math.round(screens[s].width)
+      // win11 vertical: budget along the height; tray publishes its height.
+      var along = root.vertical ? Math.round(screens[s].height) : Math.round(screens[s].width)
+      var topReserve = Style.bar.sizeVertical * 4 + Style.space(2) * 3 + Style.space(8)
+      var botReserve = Style.bar.sizeVertical * 2 + Math.round(140 * fs) + Style.space(8)
       var leftW = Style.bar.iconSlot * 4
       var essW = Style.bar.iconSlot * 2 + Math.round(140 * fs)
-      var avail = Math.max(180, w - leftW - essW - trayWidthFor(screens[s].name))
+      var reserve = root.vertical ? (topReserve + botReserve) : (leftW + essW)
+      var avail = Math.max(180, along - reserve - trayWidthFor(screens[s].name))
       var minSlot = Math.max(16, Math.round(36 * fs * 0.55)) + 2 * Math.max(1, Math.round(6 * fs * 0.82))
       var fits = Math.floor(avail / Math.max(1, minSlot))
       over = Math.max(over, Math.max(0, count - fits))
@@ -528,6 +543,9 @@ Item {
     Util.execDetached("omarchy-dock sync-glass")
   }
   onWidthChanged: recomputeFit()
+  // win11: flipping bottom<->right re-runs the fit in the new axis.
+  onPositionChanged: recomputeFit()
+  onVerticalChanged: recomputeFit()
 
   Process {
     id: modeProc

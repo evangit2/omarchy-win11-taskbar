@@ -71,7 +71,10 @@ BarWidget {
   // stay centered: drawer + dock + right essentials + left workspaces,
   // plus the left/right reserve asymmetry (centered dock clears the
   // heavier right side only with that much slack). All terms measured.
-  readonly property bool _wideScreen: { var w = root.QsWindow.window; var scr = w ? w.screen : null; var mon = scr ? Hyprland.monitorFor(scr) : null; if (!mon) return false; var lw = mon.width / Math.max(1, mon.scale); var fs = Style.fontScale; var dockFull = Math.round(48 * fs) * 13; var ess = Style.bar.iconSlot * 2 + Math.round(140 * fs); var left = Style.bar.iconSlot * 4; var drawerFull = root.drawerExtent + Style.bar.iconSlot; var need = drawerFull + dockFull + ess + left + Math.max(0, (drawerFull + ess) - left); return root.sectionHost !== null && lw >= need }
+  // win11: a vertical (side) bar always starts folded — only the chevron
+  // shows until hover or an open panel (holdOpen). The math above is
+  // horizontal-only and would waste side-bar space.
+  readonly property bool _wideScreen: { if (root.vertical) return false; var w = root.QsWindow.window; var scr = w ? w.screen : null; var mon = scr ? Hyprland.monitorFor(scr) : null; if (!mon) return false; var lw = mon.width / Math.max(1, mon.scale); var fs = Style.fontScale; var dockFull = Math.round(48 * fs) * 13; var ess = Style.bar.iconSlot * 2 + Math.round(140 * fs); var left = Style.bar.iconSlot * 4; var drawerFull = root.drawerExtent + Style.bar.iconSlot; var need = drawerFull + dockFull + ess + left + Math.max(0, (drawerFull + ess) - left); return root.sectionHost !== null && lw >= need }
   readonly property bool drawerOpen: expanded || holdOpen || _wideScreen
   property real revealProgress: 0
   readonly property real revealExtent: drawerExtent * revealProgress
@@ -297,7 +300,9 @@ BarWidget {
   }
   function publishTrayWidth() {
     if (!root._trayScreenName) return
-    var w = Math.round(root.implicitWidth)
+    // win11: on a vertical bar the dock fit reckons along the bar, so publish
+    // the along-bar extent (height), not the bar thickness (width).
+    var w = Math.round(root.vertical ? root.implicitHeight : root.implicitWidth)
     if (w === root._publishedTrayWidth) return
     root._publishedTrayWidth = w
     // Same sanitize rule as Dock.qml's trayFileNameFor().
@@ -306,6 +311,7 @@ BarWidget {
     trayWidthFile.setText(String(w))
   }
   onImplicitWidthChanged: publishTrayWidth()
+  onImplicitHeightChanged: publishTrayWidth()
   onRevealExtentChanged: publishTrayWidth()
   // The screen is only known once this widget is inside its window;
   // re-resolve whenever the window changes so a tray that starts

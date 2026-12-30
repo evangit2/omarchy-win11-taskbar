@@ -14,7 +14,7 @@ Panel {
   id: root
   moduleName: "omarchy.agents"
   // win11: expanded only on wide monitors (wide monitors); collapsed on small panels
-  readonly property bool _wideScreen: true
+  readonly property bool _wideScreen: !(root.vertical !== undefined ? root.vertical : (bar && bar.vertical)) // win11: vertical bar folds this widget into the tray drawer
   ipcTarget: "omarchy.agents"
   manageIpc: false
 

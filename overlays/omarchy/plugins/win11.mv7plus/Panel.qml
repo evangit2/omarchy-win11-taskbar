@@ -11,7 +11,7 @@ Panel {
   id: root
   moduleName: "omarchy.mv7plus"
   // win11: expanded only on wide monitors (wide monitors); collapsed on small panels
-  readonly property bool _wideScreen: true
+  readonly property bool _wideScreen: !(root.vertical !== undefined ? root.vertical : (bar && bar.vertical)) // win11: vertical bar folds this widget into the tray drawer
   ipcTarget: "omarchy.mv7plus"
 
   // Items inside the panel's lazily built content, null until it first opens.

@@ -69,9 +69,11 @@ PanelWindow {
   // stays while the pointer, a menu, or a drag still needs it. As it comes, the
   // dock stays out on an empty workspace, where it is the way to start
   // something, and hides once the workspace has a window. It can also be set to
-  // stay out always or to hide always. A maximized window hides it either way,
-  // so it can still be called up.
-  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || fullscreenMode === 1 || (dock.visibility === "first-app" && occupied))
+  // stay out always or to hide always. win11: a maximized window does NOT hide
+  // it (unlike stock) — maximized is a tiled fit-to-screen, so the unified
+  // taskbar stays visible in its reserved bottom row. Hover-to-reveal still
+  // applies in the hidden/first-app modes below.
+  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || (dock.visibility === "first-app" && occupied))
   property bool revealed: false
   readonly property bool menuOpen: menuItem !== null || settingsMenu
   readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
@@ -103,7 +105,7 @@ PanelWindow {
   readonly property int leftInset: position === "left" ? gap : 0
   readonly property int topInset: position === "top" ? gap : 0
   // An app that is starting pulses down to this. 1.0 = no pulse (win11):
-  // Browser web apps already open fast via the singleton socket;
+  // Brave web apps (Outlook) already open fast via the singleton socket;
   // the dimming only made them look slower. Set back to 0.7 to restore.
   readonly property real pulseOpacity: 1.0
   // Room inward of the dock for its menus: the tallest, the apps button's,
@@ -364,11 +366,15 @@ PanelWindow {
     right: window.position !== "left"
   }
 
+  // win11 vertical dock: full-height layer on its edge (the horizontal
+  // unified layer below already reserves popup room above the row; a side
+  // dock needs the full screen height or the column is clipped to a stub).
+  // Menus open inward (popupX/popupY handle vertical), so no extra room here.
   implicitWidth: window.vertical ? window.gap + window.slotSize + window.popupRoom + window.submenuRoom : 0
   // Unified row: layer height is the bar band plus popup room ABOVE the
   // icons (menus open upward from the row; body is pinned to the bottom
   // via y = height - bodyHeight, so icons sit in the bar band).
-  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.popupRoom
+  implicitHeight: window.vertical ? (screen ? screen.height : 0) : window.gap + window.slotSize + window.popupRoom
 
   mask: Region {
     item: window.contentShown ? body : null

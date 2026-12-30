@@ -13,7 +13,7 @@ Panel {
   id: root
   moduleName: "omarchy.bluetooth"
   // win11: expanded only on wide monitors (wide monitors); collapsed on small panels
-  readonly property bool _wideScreen: true
+  readonly property bool _wideScreen: !(root.vertical !== undefined ? root.vertical : (bar && bar.vertical)) // win11: vertical bar folds this widget into the tray drawer
   ipcTarget: "omarchy.bluetooth"
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the toggleBluetooth method below.
