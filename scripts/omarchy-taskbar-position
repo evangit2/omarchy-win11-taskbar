@@ -10,16 +10,16 @@
 set -euo pipefail
 
 case "${1:-}" in
-  bottom | right) pos="$1" ;;
+  bottom | right | left) pos="$1" ;;
   toggle)
-    if [[ $(omarchy bar position) == right ]]; then pos=bottom; else pos=right; fi
+    if [[ $(omarchy bar position) == bottom ]]; then pos=right; else pos=bottom; fi
     ;;
   "")
     echo "bar/dock position: $(omarchy bar position) (theme: $(omarchy theme current))"
     exit 0
     ;;
   *)
-    echo "usage: omarchy-taskbar-position [bottom|right|toggle]" >&2
+    echo "usage: omarchy-taskbar-position [bottom|right|left|toggle]" >&2
     exit 1
     ;;
 esac
@@ -34,17 +34,22 @@ omarchy dock background glassy
 SHELL_TOML="$HOME/.config/omarchy/shell.toml"
 LOOKNFEEL="$HOME/.config/hypr/looknfeel.lua"
 
-if [[ $pos == right ]]; then
-  # Wide right bar, same cross-axis size as the bottom bar's height.
-  # size-vertical is only read for left/right bars, so it is left in place
-  # when back at the bottom.
+if [[ $pos == right || $pos == left ]]; then
+  # Compact side panel: narrower than the horizontal bar's height.
+  # 44 token units (~51px at base 14) fits iconSlot cells with even padding.
+  # size-vertical is only read for left/right bars, so it stays at bottom.
   if [[ -f $SHELL_TOML ]] && grep -q '^size-horizontal' "$SHELL_TOML"; then
     grep -q '^size-vertical' "$SHELL_TOML" ||
-      sed -i '/^size-horizontal/a size-vertical = 58' "$SHELL_TOML"
+      sed -i '/^size-horizontal/a size-vertical = 44' "$SHELL_TOML"
+    sed -i -E 's/^size-vertical = .*/size-vertical = 44/' "$SHELL_TOML"
   else
-    printf '[bar]\nsize-vertical = 58\n' >>"$SHELL_TOML"
+    printf '[bar]\nsize-vertical = 44\n' >>"$SHELL_TOML"
   fi
-  gaps='{ top = 4, right = 10, bottom = 6, left = 6 }'
+  if [[ $pos == right ]]; then
+    gaps='{ top = 4, right = 10, bottom = 6, left = 6 }'
+  else
+    gaps='{ top = 4, right = 6, bottom = 6, left = 10 }'
+  fi
 else
   gaps='{ top = 4, right = 6, bottom = 10, left = 6 }'
 fi
@@ -56,4 +61,24 @@ if [[ -f $LOOKNFEEL ]]; then
 fi
 
 hyprctl reload >/dev/null 2>&1 || true
+# rsks move-robust: QML position bindings are reactive, but a shell that
+# predates a plugin edit can keep stale geometry. Restart only if the
+# bar layer rect does not match the target edge/size after a settle.
+sizeV=44
+expW=51
+case "$pos" in
+  right) want="xywh: 1485 0 51 960" ;;
+  left) want="xywh: 0 0 51 960" ;;
+  bottom) want="xywh: 0 892" ;;
+esac
+sleep 2
+if ! hyprctl layers 2>/dev/null | grep -q "$want"; then
+  omarchy restart shell >/dev/null 2>&1 || true
+  sleep 3
+fi
+# gaps sanity: exactly one active gaps_out line with one trailing comma
+if [[ -f $LOOKNFEEL ]] && grep -qE '^\s*gaps_out = \{.*\},,$' "$LOOKNFEEL"; then
+  sed -i -E 's/(gaps_out = \{.*\}),+$/\1,/' "$LOOKNFEEL"
+  hyprctl reload >/dev/null 2>&1 || true
+fi
 echo "Taskbar on the $pos (theme unchanged: $(omarchy theme current))"

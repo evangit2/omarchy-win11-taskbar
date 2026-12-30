@@ -80,21 +80,41 @@ PanelWindow {
   readonly property bool contentShown: shown && !tucked
 
   readonly property int gap: Style.spacing.xs
-  readonly property int iconSize: Math.round(36 * Style.fontScale)
+  // win11 vertical: sized FROM the panel, not the horizontal dock tokens.
+  // Panel 51 logical (sizeVertical 44 x fontScale). Icon ~48% of panel
+  // (canvas 19 was 37% — too small); cell = iconSlot so it matches the
+  // workspace/tray cells exactly. Horizontal keeps stock sizes untouched.
+  readonly property int vdockIcon: Math.round(Style.bar.sizeVertical * 0.48)
+  readonly property int vdockSlot: Style.bar.iconSlot
+  readonly property int vdockInset: Math.max(0, Math.round((window.vdockSlot - window.vdockIcon) / 2))
+  readonly property int iconSize: window.vertical ? window.vdockIcon : Math.round(36 * Style.fontScale)
   // Each slot includes the gap at the screen edge. These offsets keep the
   // icons and shelf inset when the extra space comes before them.
-  readonly property int iconInset: Style.spacing.md
+  readonly property int iconInset: window.vertical ? window.vdockInset : Style.spacing.md
   readonly property int slotSize: iconSize + iconInset * 2
   // --- win11 unified taskbar: dock resized into the bottom bar row ---
   // Icon/spacing scale is driven from Dock.qml (see unifiedScale there):
   // 1.0 = original size, shrinks only under width pressure.
   readonly property real dockScale: dock ? Math.min(dock.unifiedScale, dock.fitForScreen(screen)) : 1.0
-  readonly property int scaledIconSize: Math.max(16, Math.round(iconSize * dockScale))
-  readonly property int scaledInset: Math.max(1, Math.round(iconInset * (0.55 + 0.45 * dockScale)))
-  readonly property int scaledSlot: scaledIconSize + scaledInset * 2
+  // win11 vertical: never below compact size (dockScale is forced 1.0 there).
+  readonly property int scaledIconSize: window.vertical ? window.vdockIcon : Math.max(16, Math.round(iconSize * dockScale))
+  readonly property int scaledInset: window.vertical ? window.vdockInset : Math.max(1, Math.round(iconInset * (0.55 + 0.45 * dockScale)))
+  readonly property int scaledSlot: window.vertical ? window.vdockSlot : (scaledIconSize + scaledInset * 2)
   // Fixed taskbar height, shared with the bottom bar via shell.toml
   // [bar] size-horizontal = 68 (must stay >= scaledSlot + margins).
   readonly property int taskbarH: Style.bar.sizeHorizontal
+  // win11 vertical panel: bar thickness, shared by bar layer (68px) and dock
+  // centerline so workspaces/dock/tray share one x.
+  readonly property int panelW: Style.bar.sizeVertical
+  // Horizontal center of the dock column in window coords: screen edge minus
+  // half the panel (right) / plus half (left); horizontally centered otherwise.
+  // win11 move-robust: Float centerline (no Math.round drift on odd widths).
+  // Bar layer thickness is validated by hyprctl layer rect; panelW mirrors it.
+  readonly property real panelCenterX: window.position === "right" ? window.width - window.panelW / 2
+    : window.position === "left" ? window.panelW / 2
+    : window.width / 2
+  // Dock column width along x when vertical (one slot + shelf padding).
+  readonly property int dockColW: window.scaledSlot + Style.spacing.xxs * 2
   // Horizontal overflow (+ menu item) only when even min icons don't fit.
   readonly property bool showOverflow: !!dock && dock.overflowCount > 0
   readonly property int visibleSlots: {
@@ -102,8 +122,13 @@ PanelWindow {
     var vis = dock.itemModel ? dock.itemModel.count : 0
     return showOverflow ? Math.max(0, vis - dock.overflowCount) : vis
   }
-  readonly property int leftInset: position === "left" ? gap : 0
-  readonly property int topInset: position === "top" ? gap : 0
+  // win11: center icons in the cell cross-axis (bar centerline), not
+  // edge-flush. Horizontal: keep stock (icon at topInset+scaledInset).
+  readonly property int crossInset: window.vertical
+    ? Math.max(0, Math.round((window.scaledSlot - window.scaledIconSize) / 2))
+    : (window.position === "left" ? gap : 0) // left keeps its edge gap (unused below when vertical)
+  readonly property int leftInset: window.vertical ? window.crossInset : (position === "left" ? gap : 0)
+  readonly property int topInset: window.vertical ? window.crossInset : (position === "top" ? gap : 0)
   // An app that is starting pulses down to this. 1.0 = no pulse (win11):
   // Brave web apps (Outlook) already open fast via the singleton socket;
   // the dimming only made them look slower. Set back to 0.7 to restore.
@@ -467,11 +492,17 @@ PanelWindow {
 
     visible: on && window.present && body.tuck < window.slotSize + window.gap
     opacity: body.opacity
-    color: Util.alpha(Commons.Color.background, 0.35)
-    radius: Math.round(window.scaledSlot * 0.2)
-    x: window.vertical ? body.x + window.leftInset : body.x - past
+    // win11 vertical: NO separate dark shelf. The bar's glassy blur is the
+    // container; a second 0.35-alpha pill read as a disconnected box.
+    // Horizontal keeps the stock shelf exactly.
+    color: window.vertical ? "transparent" : Util.alpha(Commons.Color.background, 0.35)
+    radius: window.vertical ? 0 : Math.round(window.scaledSlot * 0.2)
+    border.width: 0
+    // win11 vertical: shelf centered on the panel centerline, same width as
+    // the column (icons centered), not flush to the screen edge.
+    x: window.vertical ? (window.panelCenterX - width / 2) : body.x - past
     y: window.vertical ? body.y - past : body.y + window.topInset + inset
-    width: window.vertical ? window.scaledSlot : body.width + past * 2
+    width: window.vertical ? window.dockColW : body.width + past * 2
     height: window.vertical ? body.height + past * 2 : window.scaledSlot - inset * 2
   }
 
@@ -559,12 +590,20 @@ PanelWindow {
     readonly property real leftLimit: Style.bar.iconSlot * 4 + Style.space(8)
     readonly property real rightLimit: window.width - trayW - (Style.bar.iconSlot * 2 + Math.round(140 * Style.fontScale))
     readonly property real centeredX: Math.round((window.width - width) / 2)
-    x: window.position === "left" ? -tuck
-      : window.position === "right" ? window.width - width + tuck
+    // win11 vertical: centered on the panel centerline (same x as workspaces
+    // and tray), tucked toward its own edge. Horizontal keeps reactive clamp.
+    x: window.position === "left" ? (window.panelW / 2 - width / 2) - tuck
+      : window.position === "right" ? (window.width - window.panelW / 2 - width / 2) + tuck
       : Math.max(leftLimit, Math.min(centeredX, Math.max(leftLimit, rightLimit - width)))
     Behavior on x { NumberAnimation { duration: 60; easing.type: Easing.Linear } }
+    // win11 vertical: ONE symmetric gap g (iconSlot) after desktops and before
+    // the bottom stack. Band top = 6*iconSlot, band bottom = H - 4*iconSlot -
+    // clockH - tray. Dock centered in band. Horizontal untouched.
+    readonly property real topLimitV: Style.bar.iconSlot * 6
+    readonly property real botLimitV: window.height - (Style.bar.iconSlot * 3 + Style.font.body * 2) - Style.bar.iconSlot - (window.dock ? window.dock.trayWidthFor(window.screen ? window.screen.name : "") : 0)
     y: window.position === "top" ? -tuck
       : window.position === "bottom" ? window.height - height + tuck
+      : window.vertical ? Math.max(topLimitV, Math.min(Math.round((topLimitV + botLimitV) / 2 - height / 2), Math.max(topLimitV, botLimitV - height)))
       : Math.round((window.height - height) / 2)
 
     HoverHandler {
@@ -604,7 +643,7 @@ PanelWindow {
     property alias mouse: mouse
 
     property bool collapsed: false
-    width: collapsed ? 0 : window.scaledSlot + (window.vertical ? window.gap : 0)
+    width: collapsed ? 0 : window.scaledSlot
     height: collapsed ? 0 : window.scaledSlot + (window.vertical ? 0 : window.gap)
     opacity: collapsed ? 0 : 1
     Behavior on width { NumberAnimation { duration: Style.duration(200); easing.type: Easing.OutCubic } }
@@ -699,8 +738,8 @@ PanelWindow {
     // rather than taken from a font, so its edges stay crisp on the
     // transparent dock and it fills its slot like the app icons beside it.
     Item {
-      x: window.leftInset + window.scaledInset
-      y: window.topInset + window.scaledInset
+      x: window.vertical ? Math.round((parent.width - width) / 2) : window.leftInset + window.scaledInset
+      y: window.vertical ? Math.round((parent.height - height) / 2) : window.topInset + window.scaledInset
       width: window.scaledIconSize
       height: window.scaledIconSize
       scale: appsSlot.hovered ? 1.15 : 1
@@ -828,9 +867,12 @@ PanelWindow {
     }
 
     // Apps are drawn in full, running or not, and one that is starting pulses.
+    // win11 vertical: centered in slot (leftInset is cross-center already,
+    // but stock adds scaledInset again -> off-center). No dark tile: the
+    // app's own artwork on transparent, tinted only if symbolic (see below).
     AppIcon {
-      x: window.leftInset + window.scaledInset
-      y: window.topInset + window.scaledInset
+      x: window.vertical ? Math.round((parent.width - width) / 2) : window.leftInset + window.scaledInset
+      y: window.vertical ? Math.round((parent.height - height) / 2) : window.topInset + window.scaledInset
       width: window.scaledIconSize
       height: window.scaledIconSize
       Behavior on width { NumberAnimation { duration: Style.duration(200); easing.type: Easing.OutCubic } }

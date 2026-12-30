@@ -81,8 +81,11 @@ Item {
   function setTrayWidth(screenName, w) {
     var key = String(screenName || "")
     if (!key) return
+    // win11 move-robust: reject NaN/negative/empty publishes (stale tray file
+    // mid-move must not poison overflow math); finer steps animate smoothly.
+    if (!(w >= 0)) return
     var cur = trayWidths[key] || 0
-    if (Math.abs(cur - w) < 2) return
+    if (Math.abs(cur - w) < 0.5) return
     var next = Object.assign({}, trayWidths)
     next[key] = w
     trayWidths = next
@@ -93,7 +96,9 @@ Item {
   function fitForScreen(screen) {
     if (!screen) return 1.0
     var fs = Style.fontScale
-    var baseSlot = Math.round(36 * fs) + Math.round(6 * fs) * 2
+    // win11 vertical: bar-proportion slots (iconSlot, see DockWindow vdock*)
+    // so overflow math matches the rendered column; horizontal keeps stock.
+    var baseSlot = root.vertical ? Style.bar.iconSlot : (Math.round(36 * fs) + Math.round(6 * fs) * 2)
     var count = items.length + 1
     var w = Math.round(screen.width || screen.size?.width || 0)
     if (w <= 0) {
@@ -101,17 +106,9 @@ Item {
       for (var i = 0; i < vals.length; i++) if (vals[i].name === screen.name) w = Math.round(vals[i].width)
     }
     if (w <= 0) return 1.0
-    // win11 vertical dock: measure along the height (see fitForScreen v-branch).
-    if (root.vertical) {
-      var h = Math.round(screen.height || screen.size?.height || 0)
-      if (h <= 0) return 1.0
-      var topReserve = Style.bar.sizeVertical * 4 + Style.space(2) * 3 + Style.space(8)
-      var botReserve = Style.bar.sizeVertical * 2 + Math.round(140 * fs) + Style.space(8)
-      var availV = Math.max(180, h - topReserve - botReserve - trayWidthFor(screen.name))
-      var fullV = count * baseSlot
-      if (fullV <= availV) return 1.0
-      return Math.max(0.55, availV / fullV)
-    }
+    // win11 vertical: icons NEVER shrink. Tray expand hides tail apps first
+    // (overflowCount); scale stays 1.0 so visible icons keep full size.
+    if (root.vertical) return 1.0
     var leftW = Style.bar.iconSlot * 4
     var essW = Style.bar.iconSlot * 2 + Math.round(140 * fs) // audio + power + clock (text est.)
     var trayW = trayWidthFor(screen.name)
@@ -144,25 +141,32 @@ Item {
     var worst = 1.0
     var over = 0
     var fs = Style.fontScale
-    var baseSlot = Math.round(36 * fs) + Math.round(6 * fs) * 2
+    // win11 vertical: iconSlot cells (mirrors DockWindow vdockSlot)
+    var baseSlot = root.vertical ? Style.bar.iconSlot : (Math.round(36 * fs) + Math.round(6 * fs) * 2)
     var count = items.length + 1
     for (var s = 0; s < screens.length; s++) {
       worst = Math.min(worst, fitForScreen(screens[s]))
       var sc = fitForScreen(screens[s])
       // win11 vertical: budget along the height; tray publishes its height.
-      var along = root.vertical ? Math.round(screens[s].height) : Math.round(screens[s].width)
-      var topReserve = Style.bar.sizeVertical * 4 + Style.space(2) * 3 + Style.space(8)
-      var botReserve = Style.bar.sizeVertical * 2 + Math.round(140 * fs) + Style.space(8)
+      var scrObj = screens[s]
+      var alongV = Math.round(scrObj.height || (scrObj.size && scrObj.size.height) || 0) // win11: size.height is physical; height is logical
+      var alongW = Math.round((scrObj.size && scrObj.size.width) || scrObj.width || 0)
+      var along = root.vertical ? alongV : alongW
+      var topReserve = Style.bar.iconSlot * 6 // win11 cohesive: 5 desktops + 1 gap (mirrors DockWindow)
+      var botReserve = Style.bar.iconSlot * 4 + Style.font.body * 2 // win11 cohesive: gap + audio/power/tray + clock
       var leftW = Style.bar.iconSlot * 4
       var essW = Style.bar.iconSlot * 2 + Math.round(140 * fs)
       var reserve = root.vertical ? (topReserve + botReserve) : (leftW + essW)
       var avail = Math.max(180, along - reserve - trayWidthFor(screens[s].name))
-      var minSlot = Math.max(16, Math.round(36 * fs * 0.55)) + 2 * Math.max(1, Math.round(6 * fs * 0.82))
+      // win11 vertical: full-size slots only (hide, never shrink). Horizontal
+      // keeps the old min-slot shrink-then-overflow behavior.
+      var minSlot = root.vertical ? baseSlot
+        : Math.max(16, Math.round(36 * fs * 0.55)) + 2 * Math.max(1, Math.round(6 * fs * 0.82))
       var fits = Math.floor(avail / Math.max(1, minSlot))
       over = Math.max(over, Math.max(0, count - fits))
     }
-    var target = Math.max(0.55, Math.min(1.0, worst))
-    if (Math.abs(target - unifiedScale) < 0.03 && over === overflowCount) return
+    var target = root.vertical ? 1.0 : Math.max(0.55, Math.min(1.0, worst)) // win11 vertical: hide apps, don't shrink
+    // win11: no deadband — tray hover must animate the dock every step
     unifiedScale = target
     overflowCount = over
   }

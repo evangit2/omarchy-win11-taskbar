@@ -28,7 +28,9 @@ BarWidget {
   readonly property var allItems: bucket("all")
   readonly property int drawerCount: drawerItems.length
   readonly property int trayItemExtent: Style.bar.iconSlot
-  readonly property int trayItemGap: Math.round(8 * Style.fontScale)
+  // win11 vertical: uniform iconSlot step (cell = iconSlot, gap derived);
+  // horizontal keeps the measured 8*fontScale gap.
+  readonly property int trayItemGap: root.vertical ? Math.max(0, Style.bar.iconSlot - Style.bar.iconCanvas) : Math.round(8 * Style.fontScale)
   readonly property int trayJoinGap: Math.round(8 * Style.fontScale)
   // Bar widgets dragged into the tray section sit in the drawer after the
   // app icons. The bar draws them into sectionHost, and outlines it while a
@@ -313,6 +315,8 @@ BarWidget {
   onImplicitWidthChanged: publishTrayWidth()
   onImplicitHeightChanged: publishTrayWidth()
   onRevealExtentChanged: publishTrayWidth()
+  onRevealProgressChanged: publishTrayWidth() // win11: publish every animation frame
+  onDrawerExtentChanged: publishTrayWidth()
   // The screen is only known once this widget is inside its window;
   // re-resolve whenever the window changes so a tray that starts
   // windowless (or moves screens) still publishes to the right file.
@@ -491,6 +495,13 @@ BarWidget {
         visible: root.hasDrawer
 
         HoverHandler {
+          onHoveredChanged: root.expanded = hovered
+        }
+        // win11 vertical: HoverHandler on drawerArea alone misses because
+        // trayClip (clip:true, revealExtent 0) covers it. Hover the whole
+        // tray widget instead — same expanded flag, no fight with panels.
+        HoverHandler {
+          target: root
           onHoveredChanged: root.expanded = hovered
         }
 

@@ -250,7 +250,8 @@ BarWidget {
     anchors.rightMargin: root.trailingGap
     columns: root.vertical ? 1 : root.workspaceIds().length
     columnSpacing: root.vertical ? 0 : Style.space(1)
-    rowSpacing: root.vertical ? Style.space(2) : 0
+    // win11 vertical: uniform iconSlot cells, zero extra row gap
+    rowSpacing: root.vertical ? 0 : 0
 
     Repeater {
       model: root.workspaceIds()
@@ -267,7 +268,7 @@ BarWidget {
 
         // A gap sets visiting workspaces apart from the monitor's own.
         Layout.leftMargin: firstGuest && !root.vertical ? Style.space(6) : 0
-        Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
+        Layout.topMargin: firstGuest && root.vertical ? Style.bar.iconSlot : 0 // win11 cohesive gap
 
         bar: root.bar
         // win11: always show the number (stock shows a layout glyph on the
